@@ -1,35 +1,16 @@
 ---
 name: build-mohaa
-description: Builds the OpenMoHAA Godot project for various platforms
+description: Build and validate the ShinMOHAA desktop or browser integration from a linked worktree.
 ---
 
-# Build OpenMoHAA Godot
+# Build ShinMOHAA
 
-This skill provides instructions on how to build `mohaa-godot` using the project's build system.
+Read the repository's [work instructions](../../../AGENTS.md) and [build guide](../../../README.md). Check both submodule pins, the current Godot version and matching templates before exporting.
 
-## Usage
+- Linux engine libraries: `./build.sh build --platform linux`
+- Linux release package: `./build.sh package --platform linux --release`
+- Web export: `./build.sh web-full` with Godot 4.6.1 and Emscripten 4.0.11
+- Downloader tests: `./scripts/test-downloader-unit.sh`
+- Linux engine smoke: `./build.sh test`
 
-When the user asks to build the project, determine the target platform and build variant (debug/release), then run the appropriate command.
-
-### Building for Linux
-- Debug: `./build.sh build --platform linux`
-- Release: `./build.sh build --platform linux --release`
-- Package: `./build.sh package --platform linux`
-
-### Building for Windows
-- Debug: `./build.sh build --platform windows`
-- Release: `./build.sh build --platform windows --release`
-- Package: `./build.sh package --platform windows`
-
-### Building for Web
-- Full Pipeline (Debug): `./build.sh web-full --asset-path <path-to-assets>`
-- Full Pipeline (Release): `./build.sh web-full --release --asset-path <path-to-assets>`
-
-### Testing
-- Smoke test: `./scripts/test.sh`
-- All tests: `./scripts/test-all.sh`
-- Build matrix: `./scripts/test-build-matrix.sh`
-
-## Rules
-- Do NOT invoke `scons` directly. Always use `build.sh` or `cmake`.
-- For Web builds, ensure the `scripts/web_assets` patch scripts are used by calling `build.sh web-full`.
+Report the target, variant, artifact path and runtime checks actually performed. Read the [roadmap](../../../docs/ROADMAP.md) when an entry point or deployment path disagrees with the output.
