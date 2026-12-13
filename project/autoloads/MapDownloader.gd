@@ -146,7 +146,8 @@ func _ready() -> void:
 	_hide_ui()
 	_whitespace_regex.compile("[\\s,]+")
 	set_process(false)
-	call_deferred("_try_connect_runner")
+	get_tree().node_added.connect(_on_node_added)
+	call_deferred("_find_existing_runner")
 
 
 func _process(delta: float) -> void:
@@ -163,22 +164,21 @@ func _process(delta: float) -> void:
 # Runner discovery
 # ---------------------------------------------------------------------------
 
-func _try_connect_runner() -> void:
-	var runners := get_tree().get_nodes_in_group("mohaa_runner")
-	if runners.size() > 0:
-		_runner = runners[0]
+func _find_existing_runner() -> void:
+	for node in get_tree().get_nodes_in_group("mohaa_runner"):
+		_on_node_added(node)
+	for child in get_tree().root.get_children():
+		for node in child.get_children():
+			_on_node_added(node)
+
+
+func _on_node_added(node: Node) -> void:
+	if is_instance_valid(_runner):
+		return
+	if (node.is_class("MoHAARunner") or node.is_in_group("mohaa_runner")) and node.has_signal("engine_error"):
+		_runner = node
 		_runner.engine_error.connect(_on_engine_error)
 		print("MapDownloader: Connected to MoHAARunner.")
-		return
-	var root := get_tree().root
-	for child in root.get_children():
-		for grandchild in child.get_children():
-			if grandchild.get_class() == "MoHAARunner":
-				_runner = grandchild
-				_runner.engine_error.connect(_on_engine_error)
-				print("MapDownloader: Connected to MoHAARunner.")
-				return
-	call_deferred("_try_connect_runner")
 
 
 # ---------------------------------------------------------------------------
@@ -402,10 +402,10 @@ func _pr_check_cache(entry: Dictionary) -> String:
 	var cache: Node = _cache_manager
 	if cache == null:
 		return ""
-	var name_base := entry.get("filename", "").to_lower().trim_suffix(".pk3").trim_suffix(".zip")
+	var name_base: String = entry.get("filename", "").to_lower().trim_suffix(".pk3").trim_suffix(".zip")
 	if name_base == "":
 		return ""
-	var hash_key := cache.find_cached_file_by_name(name_base)
+	var hash_key: String = cache.find_cached_file_by_name(name_base)
 	if hash_key == "":
 		return ""
 	# Verify MD5 matches if pr_downloads specifies one.
@@ -464,7 +464,7 @@ func _try_sv_maplist() -> bool:
 		# Check cache.
 		var map_base := mn.get_file().to_lower()
 		if _cache_manager:
-			var cached := _cache_manager.find_cached_file_by_name(map_base)
+			var cached: String = _cache_manager.find_cached_file_by_name(map_base)
 			if cached != "":
 				_install_from_cache_silent(cached, map_base + ".pk3")
 				_had_downloads = true

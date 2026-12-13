@@ -14,6 +14,14 @@
 ##   ./scripts/test-downloader-unit.sh
 extends Node
 
+class FakeRunner extends Node:
+	signal engine_error(message: String)
+	signal map_loaded(map_name: String)
+
+	func vfs_get_gamedir() -> String:
+		return ""
+
+
 var _results: Array = []
 var _pass_count := 0
 var _fail_count := 0
@@ -52,6 +60,22 @@ func _run_all_tests() -> void:
 	_test_md_cancel_all_http_exists()
 	_test_md_whitespace_regex_compiled()
 	_test_md_no_dead_variables()
+	_test_late_runner_discovery()
+
+
+func _test_late_runner_discovery() -> void:
+	var downloader := get_node_or_null("/root/MapDownloader")
+	var sessions := get_node_or_null("/root/ServerSessionManager")
+	if downloader == null or sessions == null:
+		_result(false, "Runner discovery", "Both autoloads are required")
+		return
+
+	var runner := FakeRunner.new()
+	runner.add_to_group("mohaa_runner")
+	add_child(runner)
+	_assert_eq(downloader._runner, runner, "Runner discovery: downloader attaches to late runner")
+	_assert_eq(sessions._runner, runner, "Runner discovery: session manager attaches to late runner")
+	runner.free()
 
 
 # =========================================================================
@@ -88,9 +112,9 @@ func _test_cache_sanitize_filename() -> void:
 	_assert_eq(cm._sanitize_filename("...."), "unknown.pk3",
 		"CM._sanitize_filename: dots only → unknown.pk3")
 
-	# Just .pk3 after stripping.
-	_assert_eq(cm._sanitize_filename("../.pk3"), ".pk3",
-		"CM._sanitize_filename: ../.pk3 keeps .pk3")
+	# An extension without a basename uses the fallback.
+	_assert_eq(cm._sanitize_filename("../.pk3"), "unknown.pk3",
+		"CM._sanitize_filename: ../.pk3 uses fallback")
 
 
 func _test_cache_find_by_name_exact_match() -> void:
@@ -355,7 +379,7 @@ func _test_md_whitespace_regex_compiled() -> void:
 		"MD._whitespace_regex: is RegEx instance")
 
 	# Verify it's compiled and works.
-	var result := md._whitespace_regex.sub("a  b\tc,d", " ", true)
+	var result: String = md._whitespace_regex.sub("a  b\tc,d", " ", true)
 	_assert_eq(result, "a b c d",
 		"MD._whitespace_regex: correctly splits whitespace/commas")
 

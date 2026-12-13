@@ -1,0 +1,32 @@
+name: Downloader unit tests
+
+on:
+  pull_request:
+    paths:
+      - 'project/**'
+      - 'scripts/test-downloader-unit.sh'
+      - '.github/workflows/test-downloader.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  downloader:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    env:
+      GODOT_VERSION: '4.6.1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl --fail --silent --show-error --location \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${name}.zip" \
+            --output "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          ln -s "$RUNNER_TEMP/$name" "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Run downloader unit tests
+        run: ./scripts/test-downloader-unit.sh
