@@ -11,9 +11,8 @@
 #   - Dead variable removal
 #
 # Prerequisites:
-#   - godot in PATH (Godot 4.2+)
-#   - Built libopenmohaa.so deployed to project/bin/ (only needed for
-#     GDExtension class registration; game assets NOT required)
+#   - godot in PATH (CI uses Godot 4.6.1), plus timeout
+#   - No native extension or game data required
 #
 # Usage:
 #   ./scripts/test-downloader-unit.sh
@@ -54,12 +53,19 @@ fi
 
 LOG_FILE="$LOG_DIR/downloader-unit-test-$TIMESTAMP.log"
 
+TEST_DATA_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$TEST_DATA_DIR"' EXIT
+export XDG_DATA_HOME="$TEST_DATA_DIR/data"
+export XDG_CONFIG_HOME="$TEST_DATA_DIR/config"
+export XDG_CACHE_HOME="$TEST_DATA_DIR/cache"
+
 cd "$PROJECT_DIR"
 
 # Run headlessly with a 30-second timeout.
 set +e
 timeout 30s godot --headless res://TestDownloaderUnit.tscn 2>&1 | tee "$LOG_FILE"
-EXIT_CODE=${PIPESTATUS[0]}
+RUN_STATUS=("${PIPESTATUS[@]}")
+EXIT_CODE=${RUN_STATUS[0]}
 set -e
 
 echo ""
@@ -72,30 +78,23 @@ echo "Passed:  $PASS_COUNT"
 echo "Failed:  $FAIL_COUNT"
 echo ""
 
-# Write summary.
+RESULT=FAIL
+if [[ $EXIT_CODE -eq 0 && ${RUN_STATUS[1]} -eq 0 && $FAIL_COUNT -eq 0 && $PASS_COUNT -gt 0 ]] &&
+    grep -Fxq 'DownloaderUnitTest: OVERALL PASS' "$LOG_FILE" &&
+    ! grep -q '^SCRIPT ERROR:' "$LOG_FILE"; then
+    RESULT=PASS
+fi
+
 {
     echo "downloader-unit-test $TIMESTAMP"
     echo "pass=$PASS_COUNT fail=$FAIL_COUNT"
     echo "exit=$EXIT_CODE"
-    if [[ $FAIL_COUNT -gt 0 ]]; then
-        echo "result=FAIL"
-    elif [[ $PASS_COUNT -gt 0 ]]; then
-        echo "result=PASS"
-    else
-        echo "result=UNKNOWN"
-    fi
+    echo "result=$RESULT"
 } > "$SUMMARY_FILE"
 
-if [[ $FAIL_COUNT -gt 0 ]]; then
-    echo "${RED}RESULT: FAIL${RESET}"
-    exit 1
-elif [[ $EXIT_CODE -eq 124 ]]; then
-    echo "${RED}RESULT: FAIL (timeout)${RESET}"
-    exit 1
-elif [[ $PASS_COUNT -gt 0 ]]; then
+if [[ $RESULT == PASS ]]; then
     echo "${GREEN}RESULT: PASS${RESET}"
     exit 0
-else
-    echo "${RED}RESULT: UNKNOWN (no assertions)${RESET}"
-    exit 1
 fi
+echo "${RED}RESULT: FAIL (Godot exit $EXIT_CODE)${RESET}"
+exit 1

@@ -72,15 +72,13 @@ var _session_installed: Dictionary = {}
 var _game_dir: String = ""
 ## Reference to the MoHAARunner (discovered lazily).
 var _runner: Node = null
-var _runner_connected: bool = false
 
 
 func _ready() -> void:
 	_ensure_dirs()
 	_load_registry()
-	# Disable per-frame processing; runner discovery uses deferred calls.
-	set_process(false)
-	call_deferred("_try_connect_runner")
+	get_tree().node_added.connect(_on_node_added)
+	call_deferred("_find_existing_runner")
 
 
 func _notification(what: int) -> void:
@@ -268,32 +266,23 @@ func install_file_for_session(sha256_hex: String, file_name: String, content_typ
 # Runner discovery & server state tracking
 # ---------------------------------------------------------------------------
 
-func _try_connect_runner() -> void:
-	# Search the tree for nodes in the "mohaa_runner" group first (O(1)),
-	# falling back to a shallow tree scan if the group is not set.
-	var runners := get_tree().get_nodes_in_group("mohaa_runner")
-	if runners.size() > 0:
-		_runner = runners[0]
-		_runner_connected = true
+func _find_existing_runner() -> void:
+	for node in get_tree().get_nodes_in_group("mohaa_runner"):
+		_on_node_added(node)
+	for child in get_tree().root.get_children():
+		for node in child.get_children():
+			_on_node_added(node)
+
+
+func _on_node_added(node: Node) -> void:
+	if is_instance_valid(_runner):
+		return
+	if node.has_method("vfs_get_gamedir") and node.has_signal("map_loaded"):
+		_runner = node
 		_runner.map_loaded.connect(_on_map_loaded)
 		if _runner.has_signal("map_unloaded"):
 			_runner.map_unloaded.connect(_on_map_unloaded)
 		print("ServerSessionManager: Connected to MoHAARunner.")
-		return
-	# Fallback: shallow tree scan.
-	var root := get_tree().root
-	for child in root.get_children():
-		for grandchild in child.get_children():
-			if grandchild.has_method("vfs_get_gamedir") and grandchild.has_signal("map_loaded"):
-				_runner = grandchild
-				_runner_connected = true
-				_runner.map_loaded.connect(_on_map_loaded)
-				if _runner.has_signal("map_unloaded"):
-					_runner.map_unloaded.connect(_on_map_unloaded)
-				print("ServerSessionManager: Connected to MoHAARunner.")
-				return
-	# Not found yet — retry on next frame.
-	call_deferred("_try_connect_runner")
 
 
 func _on_map_loaded(_map_name: String) -> void:
