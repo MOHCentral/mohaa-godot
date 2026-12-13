@@ -848,13 +848,9 @@ func _on_queue_download_done(result: int, response_code: int, source: String) ->
 	var filename: String = entry.get("filename", "unknown.pk3")
 
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		_cleanup_temp()
-		entry["status"] = "error"
-		_update_file_item_status(qi)
 		push_warning("MapDownloader: Download failed for ", filename,
-" (result=", result, " http=", response_code, ")")
-		_queue_index += 1
-		_start_next_queue_download()
+			" (result=", result, " http=", response_code, ")")
+		_reject_queued_file(qi)
 		return
 
 	# Verify MD5 if provided (pr_downloads).
@@ -863,16 +859,14 @@ func _on_queue_download_done(result: int, response_code: int, source: String) ->
 		var actual_md5 := _md5_of_file(_download_path)
 		if actual_md5 != expected_md5:
 			push_warning("MapDownloader: MD5 mismatch for ", filename,
-": expected ", expected_md5, ", got ", actual_md5)
+				": expected ", expected_md5, ", got ", actual_md5)
+			_reject_queued_file(qi)
+			return
 
 	# Compute SHA-256 for CacheManager.
 	var sha256 := CacheManager.sha256_of_file(_download_path)
 	if sha256 == "":
-		_cleanup_temp()
-		entry["status"] = "error"
-		_update_file_item_status(qi)
-		_queue_index += 1
-		_start_next_queue_download()
+		_reject_queued_file(qi)
 		return
 
 	# Move to cache.
@@ -887,11 +881,7 @@ func _on_queue_download_done(result: int, response_code: int, source: String) ->
 		DirAccess.remove_absolute(final_path)
 	var mv_err := DirAccess.rename_absolute(_download_path, final_path)
 	if mv_err != OK:
-		_cleanup_temp()
-		entry["status"] = "error"
-		_update_file_item_status(qi)
-		_queue_index += 1
-		_start_next_queue_download()
+		_reject_queued_file(qi)
 		return
 
 	var file_size := 0
@@ -922,6 +912,14 @@ func _on_queue_download_done(result: int, response_code: int, source: String) ->
 
 	print("MapDownloader: Installed ", filename, " (", _human_size(file_size), ")")
 
+	_queue_index += 1
+	_start_next_queue_download()
+
+
+func _reject_queued_file(index: int) -> void:
+	_cleanup_temp()
+	_queue[index]["status"] = "error"
+	_update_file_item_status(index)
 	_queue_index += 1
 	_start_next_queue_download()
 

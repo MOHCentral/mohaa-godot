@@ -22,6 +22,17 @@ class FakeRunner extends Node:
 		return ""
 
 
+class QueueDownloadProbe extends "res://autoloads/MapDownloader.gd":
+	var advances := 0
+	var install_dir := "user://checksum-test"
+
+	func _get_game_dir() -> String:
+		return install_dir
+
+	func _start_next_queue_download() -> void:
+		advances += 1
+
+
 var _results: Array = []
 var _pass_count := 0
 var _fail_count := 0
@@ -61,6 +72,43 @@ func _run_all_tests() -> void:
 	_test_md_whitespace_regex_compiled()
 	_test_md_no_dead_variables()
 	_test_late_runner_discovery()
+	_test_queued_download_checksum(false)
+	_test_queued_download_checksum(true)
+
+
+func _test_queued_download_checksum(matches: bool) -> void:
+	var downloader := QueueDownloadProbe.new()
+	var cache := get_node_or_null("/root/CacheManager")
+	var fixture_name := "checksum_%s.pk3" % ("good" if matches else "bad")
+	var payload := "synthetic payload for " + fixture_name
+	var staged_path := "user://" + fixture_name + ".tmp"
+	var fixture := FileAccess.open(staged_path, FileAccess.WRITE)
+	if fixture == null or cache == null:
+		_result(false, "Queue checksum", "Fixture setup failed")
+		downloader.free()
+		return
+	fixture.store_string(payload)
+	fixture.close()
+
+	var digest := CacheManager.sha256_of_file(staged_path)
+	var expected_md5 := payload.md5_text() if matches else "other payload".md5_text()
+	var entry := {"filename": fixture_name, "md5": expected_md5, "status": "downloading"}
+	DirAccess.make_dir_recursive_absolute(downloader.install_dir)
+	downloader._cache_manager = cache
+	downloader._queue.append(entry)
+	downloader._download_path = staged_path
+	downloader.set_meta("q_entry_index", 0)
+
+	downloader._on_queue_download_done(HTTPRequest.RESULT_SUCCESS, 200, "pr_downloads")
+	var label := "Queue checksum (%s)" % ("match" if matches else "mismatch")
+	var cached := FileAccess.file_exists(cache.get_cached_path(digest))
+	var installed := FileAccess.file_exists(downloader.install_dir.path_join(fixture_name))
+	_assert_eq(entry["status"], "complete" if matches else "error", label + ": queue status")
+	_assert_eq(cached, matches, label + ": cache publication")
+	_assert_eq(installed, matches, label + ": game directory publication")
+	_assert_eq(FileAccess.file_exists(staged_path), false, label + ": temporary file removed")
+	_assert_eq(downloader.advances, 1, label + ": queue advances")
+	downloader.free()
 
 
 func _test_late_runner_discovery() -> void:
