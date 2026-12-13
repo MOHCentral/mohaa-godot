@@ -38,6 +38,6 @@ Start Pi from the task worktree with `pi --model ollama/qwen-local:latest` or yo
 
 > Read AGENTS.md, README.md and docs/ROADMAP.md. Work in your own linked worktree from origin/main. Confirm whether the downloader startup and asset-free PR check are present. If they are absent, check the open PR before duplicating the work.
 >
-> Start with one foreground read-only `local-scout` task. Ask it to read the downloader queue completion path and existing unit scene and report where a checksum mismatch and failed install are handled. Limit the answer to file paths, line numbers and concrete behavior. Verify its citations yourself.
+> Start with one foreground read-only `local-scout` task. Ask it to read the downloader queue completion, retry and disconnect paths and report where failed installs or canceled reconnect timers can still be treated as complete. Limit the answer to file paths, line numbers and concrete behavior. Verify its citations yourself.
 >
 > Compare the design of OpenMoHAA PR #120 with the Godot downloader before extending either one. Then take one small change from the roadmap that is still open. Prefer a regression you can reproduce with a synthetic fixture. Run the failing case before the change, rerun the existing suite after, and report the exact commands, counts and unchecked platforms. Use the pinned toolchain for baseline tests. If dependencies block the test, record the error and continue with independent checks. Keep the change ready for review and leave publishing to the parent.

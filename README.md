@@ -44,7 +44,7 @@ CMake delegates to the shell scripts, which invoke SCons for the engine and the 
 | Linux x86-64 | Native Bash build | Debug library build and Godot 4.6.1 extension registration verified in December 2026 |
 | Windows x86-64 | MinGW-w64 from Linux or MSYS2 MINGW64 for the shell path. Separate MSVC CI lane. | Build definitions present. Current package and runtime need validation. |
 | macOS x86-64 / arm64 | Native build or Linux with `OSXCROSS_ROOT` and the matching SDK | Build definitions present. Current package and runtime need validation. |
-| Web | Full Bash pipeline with Godot 4.6.1 and Emscripten 4.0.11 | Existing published workflow uses a threaded debug export. See the roadmap for current verification. |
+| Web | Full Bash pipeline with Godot 4.6.1 and Emscripten 4.0.11 | Pinned threaded debug export built locally and reached engine initialization in Chromium with an asset-free smoke test. |
 | Android / iOS | Android CI build definition and mobile scaffolding | Experimental. End-to-end exports and runtime require validation. |
 
 ## Browser development
